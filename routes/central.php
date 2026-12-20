@@ -9,7 +9,7 @@ use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantModuleController;
 use App\Http\Controllers\Central\TenantSettingController;
 use App\Http\Controllers\Central\TestInstanceController;
-use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Route; 
 
 // Mounted under {central_prefix} with the `central.` name prefix — see
 // routes/web.php. Every route below is behind `central_only` (EnsureCentralContext).
