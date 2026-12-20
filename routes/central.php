@@ -52,6 +52,12 @@ Route::middleware(['auth:central'])->group(function () {
         Route::post('/tenants/{tenant}/resume', [TenantController::class, 'resume'])->name('tenants.resume');
         Route::post('/tenants/{tenant}/reset-admin-password', [TenantController::class, 'resetAdminPassword'])->name('tenants.reset-admin-password');
         Route::get('/tenants/{tenant}/audit', [TenantController::class, 'auditLogs'])->name('tenants.audit');
+        Route::get('/tenants/{tenant}/sessions', [TenantController::class, 'sessions'])->name('tenants.sessions');
+        Route::get('/tenants/{tenant}/sessions.json', [TenantController::class, 'exportSessionsJson'])->name('tenants.sessions.json');
+        Route::get('/tenants/{tenant}/sessions/print', [TenantController::class, 'printSessions'])->name('tenants.sessions.print');
+        Route::post('/tenants/{tenant}/sessions/{sessionKey}/revoke', [TenantController::class, 'revokeSession'])
+            ->where('sessionKey', '[a-f0-9]{64}')
+            ->name('tenants.sessions.revoke');
 
         Route::get('/tenants/{tenant}/settings', [TenantSettingController::class, 'index'])->name('tenants.settings');
         Route::post('/tenants/{tenant}/settings', [TenantSettingController::class, 'update'])->name('tenants.settings.update');

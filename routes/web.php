@@ -88,7 +88,7 @@ Route::prefix('{tenant}')
 
         Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
 
-        Route::middleware('auth')->group(function () {
+        Route::middleware(['auth', 'track_tenant_session'])->group(function () {
             // ==================== RECEPTION ====================
             Route::get('/reception', [ReceptionController::class, 'index'])
                 ->name('reception.index')

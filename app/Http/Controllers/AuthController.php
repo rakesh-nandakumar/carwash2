@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Services\AuditService;
 
 class AuthController extends Controller
@@ -46,6 +47,33 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             $user = Auth::user();
+
+            $sessionKey = hash('sha256', $request->session()->getId());
+            $loginTime = now();
+            DB::table('tenant_user_sessions')->updateOrInsert(
+                ['session_key' => $sessionKey],
+                [
+                    'tenant_id' => $user->tenant_id,
+                    'user_id' => $user->id,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 2000),
+                    'last_activity' => $loginTime,
+                    'revoked_at' => null,
+                    'created_at' => $loginTime,
+                    'updated_at' => $loginTime,
+                ]
+            );
+            DB::table('tenant_session_days')->insertOrIgnore([
+                'session_key' => $sessionKey,
+                'tenant_id' => $user->tenant_id,
+                'user_id' => $user->id,
+                'activity_date' => $loginTime->toDateString(),
+                'first_activity' => $loginTime,
+                'last_activity' => $loginTime,
+                'request_count' => 1,
+                'created_at' => $loginTime,
+                'updated_at' => $loginTime,
+            ]);
 
             $this->auditService->logLogin();
 
@@ -93,6 +121,13 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         $this->auditService->logLogout();
+
+        if ($request->hasSession() && Auth::guard('web')->user()) {
+            DB::table('tenant_user_sessions')
+                ->where('session_key', hash('sha256', $request->session()->getId()))
+                ->where('tenant_id', Auth::guard('web')->user()->tenant_id)
+                ->update(['revoked_at' => now(), 'updated_at' => now()]);
+        }
         
         Auth::logout();
         $request->session()->invalidate();

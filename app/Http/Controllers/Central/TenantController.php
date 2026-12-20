@@ -259,6 +259,83 @@ class TenantController extends Controller
         return view('central.tenants.audit', compact('tenant', 'logs'));
     }
 
+    public function sessions(Tenant $tenant)
+    {
+        $date = request()->validate(['date' => ['nullable', 'date']])['date'] ?? now()->toDateString();
+        $sessions = $this->sessionDays($tenant, $date);
+
+        return view('central.tenants.sessions', compact('tenant', 'sessions', 'date'));
+    }
+
+    public function exportSessionsJson(Tenant $tenant)
+    {
+        $date = request()->validate(['date' => ['nullable', 'date']])['date'] ?? now()->toDateString();
+        $sessions = $this->sessionDays($tenant, $date);
+        $filename = $tenant->slug.'-sessions-'.$date.'.json';
+        $rows = $sessions->map(fn ($session) => [
+            'user' => ['name' => $session->user_name, 'email' => $session->user_email],
+            'session_started_at' => $session->session_started_at,
+            'first_activity' => $session->first_activity,
+            'last_activity' => $session->last_activity,
+            'activity_span_minutes' => \Illuminate\Support\Carbon::parse($session->last_activity)
+                ->diffInMinutes(\Illuminate\Support\Carbon::parse($session->first_activity), true),
+            'request_count' => (int) $session->request_count,
+            'browser_device' => $session->user_agent ?: 'Unknown browser',
+            'ip_address' => $session->ip_address ?: 'Unknown',
+            'status' => $session->revoked_at ? 'signed_out' : 'active_or_not_revoked',
+        ])->values();
+
+        return response()->streamDownload(
+            fn () => print json_encode([
+                'tenant' => ['name' => $tenant->name, 'slug' => $tenant->slug],
+                'activity_date' => $date,
+                'generated_at' => now()->toIso8601String(),
+                'sessions' => $rows,
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            $filename,
+            ['Content-Type' => 'application/json; charset=UTF-8']
+        );
+    }
+
+    public function printSessions(Tenant $tenant)
+    {
+        $date = request()->validate(['date' => ['nullable', 'date']])['date'] ?? now()->toDateString();
+        $sessions = $this->sessionDays($tenant, $date);
+
+        return view('central.tenants.sessions-print', compact('tenant', 'sessions', 'date'));
+    }
+
+    private function sessionDays(Tenant $tenant, string $date)
+    {
+        return DB::table('tenant_session_days as days')
+            ->join('users', 'users.id', '=', 'days.user_id')
+            ->leftJoin('tenant_user_sessions as sessions', 'sessions.session_key', '=', 'days.session_key')
+            ->where('days.tenant_id', $tenant->id)
+            ->whereDate('days.activity_date', $date)
+            ->select(
+                'days.*',
+                'users.name as user_name',
+                'users.email as user_email',
+                'sessions.created_at as session_started_at',
+                'sessions.ip_address',
+                'sessions.user_agent',
+                'sessions.revoked_at'
+            )
+            ->orderBy('days.first_activity')
+            ->get();
+    }
+
+    public function revokeSession(Tenant $tenant, string $sessionKey)
+    {
+        $updated = DB::table('tenant_user_sessions')
+            ->where('session_key', $sessionKey)
+            ->where('tenant_id', $tenant->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now(), 'updated_at' => now()]);
+
+        return back()->with($updated ? 'success' : 'info', $updated ? 'Session signed out.' : 'That session is no longer active.');
+    }
+
     private function modulesFor(Tenant $tenant): array
     {
         $enabled = TenantModules::enabledKeysFor($tenant->id);

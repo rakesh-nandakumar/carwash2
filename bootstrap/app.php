@@ -11,6 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant' => App\Http\Middleware\IdentifyTenant::class,
             'central_only' => App\Http\Middleware\EnsureCentralContext::class,
             'central_reset_guard' => App\Http\Middleware\ResetDefaultGuardAfterCentralAuth::class,
+            'track_tenant_session' => App\Http\Middleware\TrackTenantSession::class,
         ]);
 
         // IdentifyTenant must run BEFORE the auth middleware within the web
