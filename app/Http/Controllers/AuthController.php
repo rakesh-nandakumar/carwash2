@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Services\AuditService;
 
 class AuthController extends Controller
@@ -93,6 +94,13 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         $this->auditService->logLogout();
+
+        if ($request->hasSession() && Auth::guard('web')->user()) {
+            DB::table('tenant_user_sessions')
+                ->where('session_key', hash('sha256', $request->session()->getId()))
+                ->where('tenant_id', Auth::guard('web')->user()->tenant_id)
+                ->update(['revoked_at' => now(), 'updated_at' => now()]);
+        }
         
         Auth::logout();
         $request->session()->invalidate();

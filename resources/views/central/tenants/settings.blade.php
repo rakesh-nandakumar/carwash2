@@ -11,6 +11,7 @@
         <a class="active" href="{{ route('central.tenants.settings', $tenant) }}">Settings</a>
         <a href="{{ route('central.tenants.modules', $tenant) }}">Modules</a>
         <a href="{{ route('central.tenants.audit', $tenant) }}">Audit</a>
+        <a href="{{ route('central.tenants.sessions', $tenant) }}">Sessions</a>
     </div>
 
     <link rel="stylesheet" href="{{ asset('css/central-settings.css') }}">

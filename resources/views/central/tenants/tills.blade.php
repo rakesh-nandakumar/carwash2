@@ -12,6 +12,7 @@
         <a href="{{ route('central.tenants.modules', $tenant) }}">Modules</a>
         <a class="active" href="{{ route('central.tenants.tills', $tenant) }}">Tills</a>
         <a href="{{ route('central.tenants.audit', $tenant) }}">Audit</a>
+        <a href="{{ route('central.tenants.sessions', $tenant) }}">Sessions</a>
     </div>
 
     <div class="card">

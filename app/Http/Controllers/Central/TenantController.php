@@ -259,6 +259,31 @@ class TenantController extends Controller
         return view('central.tenants.audit', compact('tenant', 'logs'));
     }
 
+    public function sessions(Tenant $tenant)
+    {
+        $sessions = DB::table('tenant_user_sessions as sessions')
+            ->join('users', 'users.id', '=', 'sessions.user_id')
+            ->where('sessions.tenant_id', $tenant->id)
+            ->whereNull('sessions.revoked_at')
+            ->where('sessions.last_activity', '>=', now()->subMinutes(config('session.lifetime', 120)))
+            ->select('sessions.*', 'users.name as user_name', 'users.email as user_email')
+            ->orderByDesc('sessions.last_activity')
+            ->get();
+
+        return view('central.tenants.sessions', compact('tenant', 'sessions'));
+    }
+
+    public function revokeSession(Tenant $tenant, string $sessionKey)
+    {
+        $updated = DB::table('tenant_user_sessions')
+            ->where('session_key', $sessionKey)
+            ->where('tenant_id', $tenant->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now(), 'updated_at' => now()]);
+
+        return back()->with($updated ? 'success' : 'info', $updated ? 'Session signed out.' : 'That session is no longer active.');
+    }
+
     private function modulesFor(Tenant $tenant): array
     {
         $enabled = TenantModules::enabledKeysFor($tenant->id);
