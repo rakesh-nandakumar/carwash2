@@ -48,6 +48,33 @@ class AuthController extends Controller
 
             $user = Auth::user();
 
+            $sessionKey = hash('sha256', $request->session()->getId());
+            $loginTime = now();
+            DB::table('tenant_user_sessions')->updateOrInsert(
+                ['session_key' => $sessionKey],
+                [
+                    'tenant_id' => $user->tenant_id,
+                    'user_id' => $user->id,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => substr((string) $request->userAgent(), 0, 2000),
+                    'last_activity' => $loginTime,
+                    'revoked_at' => null,
+                    'created_at' => $loginTime,
+                    'updated_at' => $loginTime,
+                ]
+            );
+            DB::table('tenant_session_days')->insertOrIgnore([
+                'session_key' => $sessionKey,
+                'tenant_id' => $user->tenant_id,
+                'user_id' => $user->id,
+                'activity_date' => $loginTime->toDateString(),
+                'first_activity' => $loginTime,
+                'last_activity' => $loginTime,
+                'request_count' => 1,
+                'created_at' => $loginTime,
+                'updated_at' => $loginTime,
+            ]);
+
             $this->auditService->logLogin();
 
             // Redirect to the first accessible module based on user permissions

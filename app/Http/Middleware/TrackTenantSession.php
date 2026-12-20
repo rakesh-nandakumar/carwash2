@@ -43,6 +43,32 @@ class TrackTenantSession
             ]
         );
 
+        $today = now()->toDateString();
+        $day = DB::table('tenant_session_days')
+            ->where('session_key', $sessionKey)
+            ->where('activity_date', $today)
+            ->first();
+
+        if ($day) {
+            DB::table('tenant_session_days')->where('id', $day->id)->update([
+                'last_activity' => now(),
+                'request_count' => $day->request_count + 1,
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('tenant_session_days')->insert([
+                'session_key' => $sessionKey,
+                'tenant_id' => $user->tenant_id,
+                'user_id' => $user->id,
+                'activity_date' => $today,
+                'first_activity' => now(),
+                'last_activity' => now(),
+                'request_count' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
         return $next($request);
     }
 }
